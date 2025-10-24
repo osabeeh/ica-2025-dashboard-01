@@ -1,0 +1,502 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ICA 2025 Audit Dashboard</title>
+    <!-- Load Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Load Chart.js for visualizations -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    <!-- Load Chart.js DataLabels Plugin -->
+    <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2.0.0/dist/chartjs-plugin-datalabels.min.js"></script>
+    <style>
+        /* Custom scrollbar styling for a cleaner look */
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #d1d5db; /* gray-300 */
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #9ca3af; /* gray-400 */
+        }
+        /* Ensure charts containers have defined height for the small chart */
+        .chart-container-fixed {
+            height: 400px;
+        }
+        /* Style for the KPI cards */
+        .kpi-card {
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -2px rgba(0, 0, 0, 0.1);
+        }
+    </style>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        'primary-blue': '#1c7ed6',
+                        'secondary-green': '#37b24d',
+                    }
+                }
+            }
+        }
+    </script>
+</head>
+<body class="bg-gray-50 min-h-screen font-sans">
+
+    <div id="app" class="p-4 md:p-8">
+        <header class="mb-8">
+            <h1 class="text-3xl font-extrabold text-primary-blue border-b-4 border-secondary-green pb-2">
+                ICA 2025 Performance Dashboard
+            </h1>
+            <p class="text-gray-600 mt-1">Internal Compliance Audit Scores - J1, J2, & Private Hospitals</p>
+        </header>
+
+        <!-- Main Dashboard Content -->
+        <main>
+            <!-- Data is embedded here and cleaned in JS to handle the complex CSV structure -->
+            <script id="ica-data" type="text/plain">
+                Type,Name,1st H,2nd H
+                J1,King Abdulaziz Hospital and Oncology Center,89,95
+                J1,East Jeddah General Hospital,93,93
+                J1,Althager General Hospital,87,90
+                J1,Adhum Hospital,93,
+                J1,Alleith Hospital,88,
+                J1,Psychiatric Hospital,,
+                J2,King Fahad General Hospital,89,96
+                J2,King Abdullah Medical Complex Jeddah,92,92
+                J2,Al Aziziyah Children Hospital,85,86
+                J2,Rabigh General Hospital,87,
+                J2,Eye Hospital,88,89
+                J2,Maternity and Children at king Abdullah Medical Complex,92,94
+                J2,Al amal Hospital,,
+                J2,KFH/Dental Center,,
+                J2,KAMC/NorthSpecialized Dental Center,,
+                Private,New Jeddah Clinic Hospital (Madinah road),84.00,88.00
+                Private,Dr. Halah Essa Benladen Hospital,81.00,86
+                Private,Aya Hospital,90.00,88
+                Private,International Extended Care Center,93.00,96
+                Private,Abuzinada Hospital,67.00,77
+                Private,Dr.Samir Abbass Hospital,91.00,94
+                Private,Chronic Care Specialist Medical Center,87.00,92
+                Private,Al Jadaani Hospital (Al Safa),93.00,94
+                Private,Dr. Ghassan Najib Pharon Hospital,83.70,87
+                Private,Saudi Hospital,90.00,93.00
+                Private,Al-Hamra Hospital,70.00,82
+                Private,Dr. Soliman Fakeeh Hospital,90.00,94
+                Private,Dr. Erfan and Bagedo Hospital,90.50,95.00
+                Private,Dr. Hassan Ameen Ghazzawi Hospital,84.00,79.00
+                Private,Ibn Sina College Hospital,88.00,
+            </script>
+
+            <!-- 1. Key Performance Indicators (KPIs) -->
+            <section class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-10">
+                <div class="kpi-card bg-white p-6 rounded-xl border-t-4 border-primary-blue text-center">
+                    <p class="text-xl font-medium text-gray-500">Overall Average (1st H)</p>
+                    <p id="kpi-avg-1h" class="text-4xl font-bold text-primary-blue mt-2">--</p>
+                </div>
+                <div class="kpi-card bg-white p-6 rounded-xl border-t-4 border-secondary-green text-center">
+                    <p class="text-xl font-medium text-gray-500">Overall Average (2nd H)</p>
+                    <p id="kpi-avg-2h" class="text-4xl font-bold text-secondary-green mt-2">--</p>
+                </div>
+                <div class="kpi-card bg-white p-6 rounded-xl border-t-4 border-indigo-500 text-center">
+                    <p class="text-xl font-medium text-gray-500">Overall Improvement</p>
+                    <p id="kpi-improvement" class="text-4xl font-bold text-indigo-500 mt-2">--</p>
+                </div>
+                <div class="kpi-card bg-white p-6 rounded-xl border-t-4 border-yellow-500 text-center">
+                    <p class="text-xl font-medium text-gray-500">Total Hospitals Audited</p>
+                    <p id="kpi-total-hospitals" class="text-4xl font-bold text-yellow-500 mt-2">--</p>
+                </div>
+            </section>
+
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-10">
+                <!-- 2. Hospital Type Performance Chart -->
+                <div class="lg:col-span-1 bg-white p-6 rounded-xl kpi-card">
+                    <h2 class="text-xl font-semibold mb-4 text-gray-700">Type Performance Comparison</h2>
+                    <div class="chart-container-fixed">
+                        <canvas id="type-comparison-chart"></canvas>
+                    </div>
+                </div>
+
+                <!-- 3. Performance Summary Table (Mobile Friendly) -->
+                <div class="lg:col-span-2 bg-white p-6 rounded-xl kpi-card">
+                    <h2 class="text-xl font-semibold mb-4 text-gray-700">Detailed Group Averages</h2>
+                    <div class="overflow-x-auto">
+                        <table id="summary-table" class="min-w-full divide-y divide-gray-200">
+                            <thead>
+                                <tr class="text-left text-sm font-medium text-gray-500 uppercase tracking-wider">
+                                    <th class="px-3 py-2">Group</th>
+                                    <th class="px-3 py-2 text-center">Hospitals</th>
+                                    <th class="px-3 py-2 text-center">Avg. 1st H</th>
+                                    <th class="px-3 py-2 text-center">Avg. 2nd H</th>
+                                    <th class="px-3 py-2 text-center">Change</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-gray-200 text-sm" id="summary-table-body">
+                                <!-- Data populated by JS -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 4. Individual Hospital Score Breakdown Chart -->
+            <section class="bg-white p-6 rounded-xl kpi-card mb-10">
+                <h2 class="text-xl font-semibold mb-4 text-gray-700">Individual Hospital Score Breakdown (Sorted by 2nd H)</h2>
+                <div class="overflow-x-auto">
+                    <!-- Dynamic Height container. min-w ensures it looks good on narrow screens. -->
+                    <div id="detailed-chart-container" class="min-w-[700px]">
+                        <canvas id="hospital-scores-chart"></canvas>
+                    </div>
+                </div>
+            </section>
+        </main>
+
+        <footer class="text-center text-sm text-gray-500 mt-8 pt-4 border-t">
+            ICA 2025 Dashboard | Data Source: ICA 2025.xlsx
+        </footer>
+
+    </div>
+
+    <script>
+        // Register the Chart.js DataLabels plugin globally
+        Chart.register(ChartDataLabels);
+
+        // --- Utility Functions ---
+
+        /**
+         * Parses the embedded CSV string into a structured array of objects.
+         */
+        function parseData(csv) {
+            const lines = csv.trim().split('\n');
+            const [headerLine, ...dataLines] = lines;
+            const headers = headerLine.split(','); // Assuming standard CSV headers: Type,Name,1st H,2nd H
+
+            return dataLines.map(line => {
+                const values = line.split(',');
+                // Robustly handle missing values (empty string or NaN) and convert scores to numbers
+                const score1H = parseFloat(values[2]);
+                const score2H = parseFloat(values[3]);
+
+                return {
+                    type: values[0].trim(),
+                    name: values[1].trim(),
+                    score1H: isNaN(score1H) ? null : score1H,
+                    score2H: isNaN(score2H) ? null : score2H,
+                };
+            }).filter(d => d.name && (d.score1H !== null || d.score2H !== null)); // Filter out empty/unscored rows
+        }
+
+        /**
+         * Calculates averages and groups data for visualization.
+         */
+        function processData(data) {
+            const results = {};
+            let total1H = 0;
+            let count1H = 0;
+            let total2H = 0;
+            let count2H = 0;
+
+            // Use the provided 'data' array (which is already sorted in initializeDashboard)
+            data.forEach(item => {
+                const type = item.type;
+                if (!results[type]) {
+                    results[type] = {
+                        total1H: 0,
+                        count1H: 0,
+                        total2H: 0,
+                        count2H: 0,
+                        hospitals: []
+                    };
+                }
+
+                if (item.score1H !== null) {
+                    results[type].total1H += item.score1H;
+                    results[type].count1H++;
+                    total1H += item.score1H;
+                    count1H++;
+                }
+                if (item.score2H !== null) {
+                    results[type].total2H += item.score2H;
+                    results[type].count2H++;
+                    total2H += item.score2H;
+                    count2H++;
+                }
+
+                results[type].hospitals.push(item);
+            });
+
+            // Calculate overall averages
+            const overallAvg1H = count1H > 0 ? (total1H / count1H) : 0;
+            const overallAvg2H = count2H > 0 ? (total2H / count2H) : 0;
+
+            // Calculate group averages
+            const groupAverages = Object.keys(results).map(type => ({
+                type,
+                avg1H: results[type].count1H > 0 ? (results[type].total1H / results[type].count1H) : null,
+                avg2H: results[type].count2H > 0 ? (results[type].total2H / results[type].count2H) : null,
+            }));
+
+            return {
+                overallAvg1H: parseFloat(overallAvg1H.toFixed(2)),
+                overallAvg2H: parseFloat(overallAvg2H.toFixed(2)),
+                totalHospitals: data.length,
+                groupAverages,
+                detailedData: data // This will now hold the sorted data
+            };
+        }
+
+        /**
+         * Sorts the detailed hospital data by the 2nd H score (descending).
+         * Hospitals with no 2nd H score are sorted by 1st H score, and then by name.
+         */
+        function sortDetailedData(data) {
+            // Create a copy to avoid modifying the original parsed array
+            return [...data].sort((a, b) => {
+                // Determine the effective score for sorting (2nd H if available, else 1st H)
+                const scoreA = a.score2H !== null ? a.score2H : (a.score1H !== null ? a.score1H : -1);
+                const scoreB = b.score2H !== null ? b.score2H : (b.score1H !== null ? b.score1H : -1);
+
+                // Priority 1: Sort by effective score (descending)
+                if (scoreA < scoreB) return 1;
+                if (scoreA > scoreB) return -1;
+
+                // Priority 2: If scores are equal, sort alphabetically by name (ascending)
+                return a.name.localeCompare(b.name);
+            });
+        }
+
+
+        // --- Chart Rendering Functions ---
+
+        /**
+         * Renders the Hospital Type Comparison Bar Chart.
+         */
+        function renderTypeComparisonChart(groupAverages) {
+            const ctx = document.getElementById('type-comparison-chart').getContext('2d');
+            const types = groupAverages.map(g => g.type);
+            const avg1H = groupAverages.map(g => g.avg1H);
+            const avg2H = groupAverages.map(g => g.avg2H);
+
+            new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: types,
+                    datasets: [
+                        {
+                            label: '1st H Avg Score',
+                            data: avg1H,
+                            backgroundColor: 'rgba(28, 126, 214, 0.8)', // Primary Blue
+                            borderRadius: 6,
+                        },
+                        {
+                            label: '2nd H Avg Score',
+                            data: avg2H,
+                            backgroundColor: 'rgba(55, 178, 77, 0.8)', // Secondary Green
+                            borderRadius: 6,
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { position: 'top' },
+                        title: { display: false },
+                        datalabels: {
+                            anchor: 'end',
+                            align: 'top',
+                            formatter: (value) => value ? value.toFixed(1) : '',
+                            font: { weight: 'bold', size: 10 }
+                        }
+                    },
+                    scales: {
+                        y: {
+                            min: 60,
+                            max: 100,
+                            title: { display: true, text: 'Average ICA Score' },
+                            grid: { drawOnChartArea: false }
+                        },
+                        x: {
+                            grid: { display: false }
+                        }
+                    }
+                }
+            });
+        }
+
+        /**
+         * Renders the Detailed Hospital Scores Bar Chart.
+         */
+        function renderDetailedScoresChart(detailedData) {
+            const ctx = document.getElementById('hospital-scores-chart').getContext('2d');
+            const hospitalNames = detailedData.map(d => d.name);
+            const scores1H = detailedData.map(d => d.score1H);
+            const scores2H = detailedData.map(d => d.score2H);
+
+            // Destroy existing chart instance if it exists to prevent conflicts
+            if (Chart.getChart(ctx)) {
+                Chart.getChart(ctx).destroy();
+            }
+
+            new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: hospitalNames,
+                    datasets: [
+                        {
+                            label: '1st H Score',
+                            data: scores1H,
+                            backgroundColor: 'rgba(28, 126, 214, 0.6)',
+                            borderColor: 'rgba(28, 126, 214, 1)',
+                            borderWidth: 1,
+                            borderRadius: 4,
+                        },
+                        {
+                            label: '2nd H Score',
+                            data: scores2H,
+                            backgroundColor: 'rgba(55, 178, 77, 0.6)',
+                            borderColor: 'rgba(55, 178, 77, 1)',
+                            borderWidth: 1,
+                            borderRadius: 4,
+                        }
+                    ]
+                },
+                options: {
+                    indexAxis: 'y', // Make it a horizontal bar chart
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { position: 'top' },
+                        title: { display: false },
+                        tooltip: {
+                            callbacks: {
+                                label: (context) => {
+                                    const label = context.dataset.label || '';
+                                    const value = context.parsed.x;
+                                    return `${label}: ${value !== null ? value.toFixed(2) : 'N/A'}`;
+                                }
+                            }
+                        },
+                        // Fix for labels overlapping hospital names:
+                        // Position labels at the 'end' (right side) of the horizontal bar, outside the bar.
+                        datalabels: {
+                            anchor: 'end', 
+                            align: 'end', 
+                            formatter: (value) => value !== null ? value.toFixed(1) : '',
+                            color: '#495057', // Dark color for better visibility outside the bar
+                            font: { weight: 'bold', size: 10 },
+                            offset: 4 // Small offset from the bar tip
+                        }
+                    },
+                    scales: {
+                        x: {
+                            min: 60,
+                            max: 100,
+                            title: { display: true, text: 'ICA Score (%)' },
+                            grid: { drawOnChartArea: true }
+                        },
+                        y: {
+                            grid: { display: false }
+                        }
+                    }
+                }
+            });
+        }
+
+        /**
+         * Populates the KPI cards and the summary table.
+         */
+        function populateKPIsAndTable(processedData) {
+            const { overallAvg1H, overallAvg2H, totalHospitals, groupAverages } = processedData;
+
+            // 1. KPIs
+            document.getElementById('kpi-avg-1h').textContent = overallAvg1H.toFixed(2);
+            document.getElementById('kpi-avg-2h').textContent = overallAvg2H.toFixed(2);
+            document.getElementById('kpi-total-hospitals').textContent = totalHospitals;
+
+            const improvement = overallAvg2H - overallAvg1H;
+            const improvementEl = document.getElementById('kpi-improvement');
+            improvementEl.textContent = `${improvement > 0 ? '+' : ''}${improvement.toFixed(2)}`;
+            improvementEl.className = `text-4xl font-bold mt-2 ${improvement >= 0 ? 'text-secondary-green' : 'text-red-500'}`;
+
+            // 2. Summary Table
+            const tableBody = document.getElementById('summary-table-body');
+            tableBody.innerHTML = ''; // Clear previous content
+
+            // We use the group averages calculated from the *full* data set (even if sorted)
+            groupAverages.forEach(group => {
+                const change = (group.avg2H && group.avg1H) ? (group.avg2H - group.avg1H) : null;
+                const changeClass = change !== null ? (change >= 0 ? 'text-secondary-green' : 'text-red-500') : 'text-gray-500';
+                const changeText = change !== null ? `${change > 0 ? '▲' : (change < 0 ? '▼' : '')} ${Math.abs(change).toFixed(2)}` : 'N/A';
+
+                const hospitalsCount = processedData.detailedData.filter(d => d.type === group.type).length;
+
+                const row = `
+                    <tr class="hover:bg-gray-50">
+                        <td class="px-3 py-3 font-medium text-gray-900">${group.type}</td>
+                        <td class="px-3 py-3 text-center text-gray-600">${hospitalsCount}</td>
+                        <td class="px-3 py-3 text-center text-primary-blue font-semibold">${group.avg1H !== null ? group.avg1H.toFixed(2) : 'N/A'}</td>
+                        <td class="px-3 py-3 text-center text-secondary-green font-semibold">${group.avg2H !== null ? group.avg2H.toFixed(2) : 'N/A'}</td>
+                        <td class="px-3 py-3 text-center ${changeClass} font-bold">${changeText}</td>
+                    </tr>
+                `;
+                tableBody.insertAdjacentHTML('beforeend', row);
+            });
+        }
+
+
+        /**
+         * Main initialization function
+         */
+        function initializeDashboard() {
+            try {
+                const rawCsv = document.getElementById('ica-data').textContent;
+                const structuredData = parseData(rawCsv);
+                
+                // 1. Sort the data for better visualization in the detailed chart
+                const sortedDetailedData = sortDetailedData(structuredData);
+
+                // 2. Process the sorted data
+                const processedData = processData(sortedDetailedData);
+
+                // 3. Dynamically set height for the detailed chart container based on number of hospitals
+                const barHeight = 25; // Approximate height needed per bar for clean display
+                const minHeight = 400; 
+                const calculatedHeight = processedData.detailedData.length * barHeight;
+                const chartHeight = Math.max(minHeight, calculatedHeight);
+                
+                const detailedChartContainer = document.getElementById('detailed-chart-container');
+                if (detailedChartContainer) {
+                    detailedChartContainer.style.height = `${chartHeight}px`;
+                }
+
+                // Populate all elements
+                populateKPIsAndTable(processedData);
+                renderTypeComparisonChart(processedData.groupAverages);
+                
+                // Render chart using the processed (and sorted) detailed data
+                renderDetailedScoresChart(processedData.detailedData); 
+
+            } catch (error) {
+                console.error("Failed to initialize dashboard:", error);
+                document.getElementById('app').innerHTML = `
+                    <div class="p-8 bg-red-100 border-l-4 border-red-500 text-red-700 rounded-lg">
+                        <p class="font-bold">Data Error</p>
+                        <p>Could not load or process the ICA data. Please check the embedded data format.</p>
+                    </div>
+                `;
+            }
+        }
+
+        // Initialize the dashboard once the DOM is fully loaded
+        window.onload = initializeDashboard;
+
+    </script>
+</body>
+</html>
